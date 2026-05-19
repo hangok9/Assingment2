@@ -44,5 +44,5 @@ BIC2
 
 #BIC 0 corresponds to the statistics of the model of order 0, and the result is 81124'23. 
 #The result for the Markov chain model of order 1 is 80260'65 and for order 2 is 79968'55. 
-#Given that the smaller the value of the statistic BIC the better the fit of the model, we can say that the Markov chain model of second order is the model that better fits the data from the SARS-Cov-2 virus sequence. 
+# Given that the smaller the value of the statistic BIC the better the fit of the model, we can say that the Markov chain model of second order is the model that better fits the data from the SARS-Cov-2 virus sequence.
 
