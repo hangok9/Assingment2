@@ -6,7 +6,7 @@ library(seqinr)
 library(HMM)
 library(ggplot2)
 #upload fasta file
-seq<-read.fasta(file="/home/clarafontc/Documentos/SMSP/sequence.fasta")
+seq<-read.fasta(file="sequence.fasta")
 seqcov<- seq[[1]]
 
 #Markov chain model - Order 1 (k=1)
@@ -48,33 +48,30 @@ BIC2
 # Given that the smaller the value of the statistic BIC the better the fit of the model, we can say that the Markov chain model of second order is the model that better fits the data from the SARS-Cov-2 virus sequence.
 
 #Exercise 2 HMM for finding AT-rich GC-rich
-#Por si me olvido voy a poner pila prints que son para debugging y visualizacion. habra que borrarlos
+
 at_rich_emission <- c(pa = 0.329, pc = 0.301, pg = 0.159, pt = 0.211)
 
 gc_rich_emission <- c(pa = 0.181, pc = 0.313, pg = 0.307, pt = 0.199)
-
+states <- c("AT-rich", "GC-rich")
+simbols <- c("a", "c", "g", "t")
 transition_matrix <- matrix(c(0.9, 0.1, 
                                  0.1, 0.9), 
                                nrow = 2, byrow = TRUE,
-                               dimnames = list(c("AT", "GC"), c("AT", "GC")))
-print(transition_matrix)
-states <- c("GC-rich", "AT-rich")
-simbols <- c("a", "c", "g", "t")
+                               dimnames = list(states,states))
+
 transition_matrix_alternative <- matrix(c(0.8, 0.2, 
                                  0.2, 0.8), 
                                nrow = 2, byrow = TRUE,
-                               dimnames = list(c("AT", "GC"), c("AT", "GC")))
-emission_matrix <- matrix(c(gc_rich_emission, at_rich_emission), 
+                               dimnames = list(states,states))
+emission_matrix <- matrix(c(at_rich_emission,gc_rich_emission), 
                           nrow = 2, byrow = TRUE,
                           dimnames = list(states, simbols))
-print(transition_matrix_alternative)
-start_probabilities <- c(AT = 0.5, GC = 0.5)
+start_probabilities <- c("AT-rich"= 0.5, "GC-rich"= 0.5)
 
 #Make a plot to see the change points and count the number of change points as well
 
 hmm2 = initHMM(states,simbols,start_probabilities,transition_matrix,emission_matrix)
 path=viterbi(hmm2,seqcov)
-print(path)
 
 path_vector <- as.vector(path)
 total_puntos <- length(path_vector) 
@@ -116,12 +113,13 @@ vector_next <- path_numeric[-1]                       # Everything except the fi
 sums <- vector_current + vector_next
 change_points <- sum(sums == 1)
 
+print(change_points_second_version)
 print(paste("Detected change points:", change_points))
 
-# --- HOW IT WORKS (EXPLANATION) ---
+# --- HOW IT WORKS ---
 # First I was thinking about doing something with a binary search to find the spots where it changes from AT to GC.
 # But then I realized that binary search is mostly for finding a single specific target in sorted data, and here we have a huge sequence of 29k points jumping back and forth. 
-# So instead, I came up with this shifting vector idea (also talking with doctor Pere puig). 
+# So instead, I came up with this shifting vector idea (also talking with doctor Pere puig that gave me a hint). 
 # 
 # Basically, if GC is 0 and AT is 1, a change point only happens when we have a 0 next to a 1 (0+1=1) or a 1 next to a 0 (1+0=1). 
 # If it stays the same, it either gives 0 (0+0) or 2 (1+1).
@@ -144,3 +142,42 @@ sums2 <- vector_current2 + vector_next2
 change_points2 <- sum(sums2 == 1)
 
 print(paste("Detected change points alternative:", change_points2))
+
+
+
+#Exercise 3
+
+#For Starting at C  then transitioning   C->C   then from  C->T 
+#And starting at AT then transitioning  AT->GC  then from GC->AT
+s <- start_probabilities
+e <- emission_matrix
+t <- transition_matrix
+#i've simplified the names becuase else it gets to long
+calculation_of_probs <- s["AT-rich"]*e["AT-rich", "c"]*t["AT-rich", "GC-rich"]*e["GC-rich", "c"]*t["GC-rich", "AT-rich"]*e["AT-rich", "t"]
+
+#The calculations above are the calculations for only the original asked path, for the other alternative i will loop
+#the possibilities
+
+print(paste("Probabiliry of AT->GC->AT for cct:", calculation_of_probs))
+# Generate a grid of all 8 possible paths for 3 positions
+routes <- expand.grid(State1 = states, State2 = states, State3 = states, stringsAsFactors = FALSE)
+
+total_prob <- 0
+
+# Looping through each of the 8 possible paths
+for(i in 1:nrow(routes)) {
+  
+  st1 <- routes[i, "State1"]
+  st2 <- routes[i, "State2"]
+  st3 <- routes[i, "State3"]
+  
+  # Calculate the probability for the current path emitting 'cct'
+  route_prob <- s[st1] * e[st1, "c"] * t[st1, st2] * e[st2, "c"] * t[st2, st3] * e[st3, "t"]
+  
+  # Add the current path's probability to the grand total 
+  total_prob <- total_prob + route_prob
+}
+
+# Print the final result
+print(paste("Total probability of all routes:",total_prob))
+
