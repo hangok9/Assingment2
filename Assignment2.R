@@ -1,5 +1,8 @@
 #ASSIGNMENT 2 
-#QUESTION 1
+#Clara Font and Pepe Merino
+
+
+#QUESTION 1: Markov Chain and Multinomial
 #Fit the SARS-Cov-2 virus sequence to a Markov chain model, estimating its transition probability matrix and the steady state distribution. 
 #Fit also the sequence using the multinomial model and compare both using the BIC statistics. Which model is better? Justify the answer. (2p)
 library(seqinr)
@@ -47,7 +50,7 @@ BIC2
 #The result for the Markov chain model of order 1 is 80260'65 and for order 2 is 79968'55. 
 # Given that the smaller the value of the statistic BIC the better the fit of the model, we can say that the Markov chain model of second order is the model that better fits the data from the SARS-Cov-2 virus sequence.
 
-#Exercise 2 HMM for finding AT-rich GC-rich
+#QUESTION 2: HMM for finding AT-rich GC-rich
 
 at_rich_emission <- c(pa = 0.329, pc = 0.301, pg = 0.159, pt = 0.211)
 
@@ -82,7 +85,6 @@ path_long <- data.frame(
   Composition = path_vector)
 
 
-
 ggplot(path_long, aes(x = Colum, y = Row, fill = Composition)) +
   geom_tile() + 
   scale_fill_manual(values = c("AT-rich" = "#3498db", "GC-rich" = "orange")) + 
@@ -99,7 +101,7 @@ ggplot(path_long, aes(x = Colum, y = Row, fill = Composition)) +
     axis.ticks.y = element_blank() 
   )
 
-#SI LO QUEREMOS PARA EL DOC LO PONEMOS CON ESTE COMANDO
+#SI LO QUEREMOS PARA EL DOC LO PONEMOS CON ESTE COMANDO OK
 ggsave("viterbi_path.png", width = 10, height = 3, dpi = 300)
 
 # 1. Convert the vector to 0s (GC-rich) and 1s (AT-rich)
@@ -113,7 +115,7 @@ vector_next <- path_numeric[-1]                       # Everything except the fi
 sums <- vector_current + vector_next
 change_points <- sum(sums == 1)
 
-print(change_points_second_version)
+print(change_points)
 print(paste("Detected change points:", change_points))
 
 # --- HOW IT WORKS ---
@@ -125,7 +127,6 @@ print(paste("Detected change points:", change_points))
 # If it stays the same, it either gives 0 (0+0) or 2 (1+1).
 # By creating 'vector_current' (dropping the last element) and 'vector_next' (dropping the first element), I can align every nucleotide with its immediate neighbor.
 # When we sum them up, R does it for all 29k positions instantly without needing a loop. Every time the sum is exactly 1, that's a change point. We just sum all the TRUEs and we get the total number.
-
 
 
 #For alternative transitions
@@ -144,8 +145,7 @@ change_points2 <- sum(sums2 == 1)
 print(paste("Detected change points alternative:", change_points2))
 
 
-
-#Exercise 3
+#QUESTION 3
 
 #For Starting at C  then transitioning   C->C   then from  C->T 
 #And starting at AT then transitioning  AT->GC  then from GC->AT
@@ -158,7 +158,7 @@ calculation_of_probs <- s["AT-rich"]*e["AT-rich", "c"]*t["AT-rich", "GC-rich"]*e
 #The calculations above are the calculations for only the original asked path, for the other alternative i will loop
 #the possibilities
 
-print(paste("Probabiliry of AT->GC->AT for cct:", calculation_of_probs))
+print(paste("Probability of AT->GC->AT for cct:", calculation_of_probs))
 # Generate a grid of all 8 possible paths for 3 positions
 routes <- expand.grid(State1 = states, State2 = states, State3 = states, stringsAsFactors = FALSE)
 
@@ -180,4 +180,62 @@ for(i in 1:nrow(routes)) {
 
 # Print the final result
 print(paste("Total probability of all routes:",total_prob))
+
+
+#QUESTION 4
+#Bayes: posterior is proportional to the Likelihood*Prior
+#Use of grid approximation (Binomial likelihood and Normal prior do not conjugate -- use of the grid)
+
+mutprob <- seq(0, 1, length.out = 1000) #theta
+stepsize <- mutprob[2] - mutprob[1] #calculate distances between grid points
+
+priorprobs <- exp(-((mutprob - 0.2)^2)/(2*(0.08^2)))
+print(priorprobs)  
+
+binomialprobs <- dbinom(x = 18, size = 150, prob = mutprob)
+print(binomialprobs)
+
+#once we have both grids, we calculate the posterior grid (multiplying each point of the grids)
+posteriorgrid <- priorprobs*binomialprobs
+print(posteriorgrid)
+#once we have this matrix we have to normalize it to turn it into the density of the mutation probability
+densitygrid <- posteriorgrid/(sum(posteriorgrid)*stepsize)
+print(densitygrid)
+
+
+#point estimates
+#1. Posterior expectation
+posteriorexpec <- sum(mutprob*densitygrid*stepsize)
+print(posteriorexpec)
+
+#2. Median
+cumulativeprobs <- cumsum(densitygrid * stepsize) #first establish the cumulative sums
+medianindex <- which(cumulativeprobs >= 0.5)[1] #find the first index where this cumulative probability is over 0.5 (median)
+posteriormedian <- mutprob[medianindex] #find this value in denseseq (to find the actual median)
+print(posteriormedian)
+
+#3. Confidence Internval (95%)
+interval5index <- which(cumulativeprobs >= 0.0275)[1]
+interval95index <- which(cumulativeprobs >=0.975)[1]
+interval5 <- mutprob[interval5index]
+interval95 <- mutprob[interval95index]
+
+print(c(interval5, interval95))
+
+#now we have to plot the prior and posterior probabilities together
+library(ggplot2)
+#first create a dataframe, normalizing the prior probabilities to have the data together
+plotdata <- data.frame(
+  denseseq = mutprob,
+  Prior = priorprobs / (sum(priorprobs) * stepsize), 
+  Posterior = densitygrid)
+
+ggplot(plotdata, aes(x = mutprob)) +
+  geom_line(aes(y = Prior, color = "Prior")) +
+  geom_line(aes(y = Posterior, color = "Posterior")) +
+  scale_color_manual(values = c("Prior" = "#3498db", "Posterior" = "orange")) +
+  labs( title = "Prior and Posterior Densities",
+    x = expression(theta ~ "(Mutation Probability)"),
+    y = "Density",
+    color = "Distribution") + theme_minimal()
 
